@@ -1842,6 +1842,8 @@ static double                 gVibratoPhaseBank[SOUND_ENGINE_MAX_ENGINES];
 #define gVibratoPhase          (gVibratoPhaseBank[SE])
 static tSoundEngineParams     gLastGoodParamsBank[SOUND_ENGINE_MAX_ENGINES];
 #define gLastGoodParams        (gLastGoodParamsBank[SE])
+static uint32_t               gLastGoodSeqBank[SOUND_ENGINE_MAX_ENGINES];   // notes §229: the gParamsSeq it was read at
+#define gLastGoodSeq           (gLastGoodSeqBank[SE])
 static uint64_t               gSeenTopologyBank[SOUND_ENGINE_MAX_ENGINES];
 #define gSeenTopology          (gSeenTopologyBank[SE])
 
@@ -8705,7 +8707,7 @@ static const tDxOperator * voice_merged_ops(const tEngineNode * base, uint32_t n
 // Audio thread half of the seqlock. Returns the newest whole snapshot, or the last one it managed to
 // read cleanly if the UI thread happens to be publishing right now — one buffer of slightly stale
 // parameters is inaudible, and blocking here would not be.
-static tSoundEngineParams read_params(void) {
+static const tSoundEngineParams * read_params(void) {
     SE_LOCAL;
 
     uint32_t attempt = 0;
@@ -8717,6 +8719,10 @@ static tSoundEngineParams read_params(void) {
         if ((before & 1u) != 0u) {
             continue;    // mid-write
         }
+
+        if (before == gLastGoodSeq) {
+            break;       // notes §229: nothing published since the last read
+        }
         copy = gParams;
 
         // notes §100
@@ -8724,11 +8730,12 @@ static tSoundEngineParams read_params(void) {
 
         if (atomic_load(&gParamsSeq) == before) {
             gLastGoodParams = copy;
+            gLastGoodSeq    = before;
             break;
         }
     }
 
-    return gLastGoodParams;
+    return &gLastGoodParams;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -16916,7 +16923,7 @@ static void engine_render_slot(float * out, uint32_t frameCount, uint32_t channe
         atomic_fetch_add(&gNanRepairs, 1u);
         atomic_store(&gNanSeen, false);
     }
-    params = read_params();
+    params = *read_params();
     refresh_voice_morphs(params.build);
 
     // notes §209 - a patch arriving brings its own current note; until a key is played, that is the key
@@ -17464,6 +17471,7 @@ static void engine_reset_state(void) {
     memset(&gLoadPercent, 0, sizeof(gLoadPercent));
     memset(&gVibratoPhase, 0, sizeof(gVibratoPhase));
     memset(&gLastGoodParams, 0, sizeof(gLastGoodParams));
+    gLastGoodSeq = 0;
     memset(&gSeenTopology, 0, sizeof(gSeenTopology));
     memset(&gOutDecimate, 0, sizeof(gOutDecimate));
     memset(&gOutHistory, 0, sizeof(gOutHistory));
