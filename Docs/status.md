@@ -23,6 +23,8 @@ copied by `./sync-from-g2alike` (`engine/VERSION`). Since 2026-12-08 the engine 
 | Optional audio device layer (miniaudio) | Not started; calls return failure |
 | Build: Makefile, static and shared library | Done (`make`, `make static`, `make test`, `make example`); only `g2am_*` exported; `ARCHS=` universal, `BUILD=` folder, `ENGINES=` engines reserved (default 128, ~5 MB of zero-fill each) |
 | Build: CMakeLists.txt | Not started |
+| Speed | 2026-12-14: a block copies the parameter snapshot only when it has changed (G2Alike `sound-engine-notes.md` §229): about 6.5 us a block less at 48 kHz, output bit-identical. A silent patch still costs most of a sounding one - G2Alike's `todo.md` has the proposed sleep, waiting on the owner |
+| CI (`.github/workflows/test.yml`) | 2026-12-14 (2913c90): Linux and Windows passed; the macOS job never started - GitHub had no macOS arm64 runner free and cancelled it after 15 minutes; re-run it |
 | Examples | `examples/play_note.c` |
 | macOS | Builds and passes |
 | Windows | MSYS2 UCRT64 job in `.github/workflows/test.yml`; static library only, its objects archived unmerged (`ld -r` breaks COFF relocations), so the engine's names stay global there; `make test` 677 of 679 - the LFO link's "in step" checks, as on Linux |
