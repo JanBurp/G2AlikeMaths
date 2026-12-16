@@ -12063,6 +12063,119 @@ static double fltstatic_damping(double resDial) {
     return fmax(FLTMULTI_DAMPING_TOP, 1.0 - (resDial / 128.0));
 }
 
+// Graphs only (G2Alike's moduleGraphics notes §108): the steady response of the Chamberlin section FltMulti
+// and FltVoice run, per unit drive at the engine's rate - low, band and high as complex gains at hz.
+typedef struct {
+    double re;
+    double im;
+} tSvfGain;
+
+static tSvfGain svf_mul(tSvfGain a, tSvfGain b) {
+    return (tSvfGain){
+        (a.re * b.re) - (a.im * b.im), (a.re * b.im) + (a.im * b.re)
+    };
+}
+
+static tSvfGain svf_div(tSvfGain a, tSvfGain b) {
+    double n = (b.re * b.re) + (b.im * b.im);
+
+    return (tSvfGain){
+        ((a.re * b.re) + (a.im * b.im)) / n, ((a.im * b.re) - (a.re * b.im)) / n
+    };
+}
+
+static tSvfGain svf_scale(tSvfGain a, double k) {
+    return (tSvfGain){
+        a.re * k, a.im * k
+    };
+}
+
+static tSvfGain svf_add(tSvfGain a, tSvfGain b) {
+    return (tSvfGain){
+        a.re + b.re, a.im + b.im
+    };
+}
+
+// low = low' + F band', high = in - low - q band', band = band' + F high, with z^-1 = D.
+static void svf_response(double tuning, double feedback, double hz, tSvfGain * low, tSvfGain * band, tSvfGain * high) {
+    double   w     = 2.0 * M_PI * hz / G2_ENGINE_SAMPLE_RATE;
+    tSvfGain delay = {cos(w), -sin(w)};
+    tSvfGain gap   = {1.0 - delay.re, -delay.im};          // 1 - D
+    tSvfGain denom = svf_add(svf_add(svf_scale(gap, 1.0 / tuning), svf_scale(delay, feedback)),
+                             svf_div(svf_scale(delay, tuning), gap));
+
+    *band = svf_div((tSvfGain){1.0, 0.0}, denom);
+    *low  = svf_div(svf_scale(svf_mul(delay, *band), tuning), gap);
+    *high = svf_scale(svf_mul(*band, gap), 1.0 / tuning);
+}
+
+static double svf_abs(tSvfGain a) {
+    return sqrt((a.re * a.re) + (a.im * a.im));
+}
+
+// FltMulti's output (0 LP, 1 BP, 2 HP) at hz, from its dials: Freq 0, GC 3, Res 4, dB 5, On 6 (§10.2).
+double sound_engine_fltmulti_magnitude(const tParam * p, uint32_t output, double hz) {
+    if (p[6].value == 0u) {
+        return 1.0;
+    }
+    double   topHz     = (OSC_INSTRUMENT_RATE / M_PI) * asin(FLTMULTI_H_MAX);
+    double   cutoff    = fmin(fmin(flt_cutoff_hz((double)p[0].value), topHz), G2_ENGINE_SAMPLE_RATE * 0.45);
+    double   tuning    = 2.0 * sin(M_PI * cutoff / G2_ENGINE_SAMPLE_RATE);
+    double   damping   = fltmulti_damping((double)p[4].value);
+    double   bandScale = 1.0 - (0.5 * tuning);
+    double   drive     = (p[3].value != 0u) ? damping : 1.0;
+    double   w         = 2.0 * M_PI * hz / G2_ENGINE_SAMPLE_RATE;
+    tSvfGain pair      = {1.0 + cos(w), -sin(w)};          // 1 + D
+    tSvfGain low, band, high;
+
+    svf_response(tuning, 2.0 * damping * damping * bandScale, hz, &low, &band, &high);
+
+    tSvfGain lp        = svf_scale(svf_mul(svf_mul(low, pair), pair), 0.25 * drive);
+    tSvfGain bp        = svf_scale(svf_mul(band, pair), 0.5 * bandScale * drive);
+    tSvfGain hp        = svf_scale(high, bandScale * drive);
+
+    if (p[5].value == 0u) {   // 6 dB
+        tSvfGain lp6 = svf_scale(svf_mul(svf_add(low, band), pair), 0.5 * drive);
+
+        return svf_abs((output == 0u) ? lp6 : ((output == 1u) ? svf_add(lp, svf_scale(hp, -1.0)) : svf_add(hp, bp)));
+    }
+    return svf_abs((output == 0u) ? lp : ((output == 1u) ? bp : hp));
+}
+
+// FltVoice at hz, from its dials with nothing patched into its modulation inputs (§56).
+double sound_engine_fltvoice_magnitude(const tParam * p, double hz) {
+    if (p[FLTVOICE_PARAM_ACTIVE].value == 0u) {
+        return 1.0;
+    }
+    uint32_t        vowel[3];
+
+    for (uint32_t k = 0; k < 3u; k++) {
+        vowel[k] = (p[FLTVOICE_PARAM_VOWEL1 + k].value < FLTVOICE_VOWELS) ? p[FLTVOICE_PARAM_VOWEL1 + k].value : 0u;
+    }
+
+    double          dial = (double)p[FLTVOICE_PARAM_VOWEL].value;
+    double          freq = (double)p[FLTVOICE_PARAM_FREQ].value;
+    double          pos  = (dial >= 127.0) ? 1.0 : ((dial - 64.0) / 64.0);
+    double          mult = exp2((((freq >= 127.0) ? 1.0 : ((freq - 64.0) / 64.0)) * 32.0) / 12.0);
+    double          gain = fmin(1.0, type_ii_attenuator((double)p[FLTVOICE_PARAM_LEVEL].value)) / 2.0;
+    double          res  = fltvoice_res_word((double)p[FLTVOICE_PARAM_RES].value);
+    const int32_t * mid  = kFltVoiceVowels[vowel[1]];
+    const int32_t * side = kFltVoiceVowels[vowel[(pos < 0.0) ? 0 : 2]];
+    double          span = fabs(pos);
+    tSvfGain        sum  = {0.0, 0.0};
+
+    for (uint32_t k = 0; k < 4u; k++) {
+        double   f = fmin(1.0, ((mid[2u * k] + (span * (side[2u * k] - mid[2u * k]))) / 8388608.0) * mult);
+        double   g = fmin(1.0, ((mid[(2u * k) + 1u] + (span * (side[(2u * k) + 1u] - mid[(2u * k) + 1u]))) / 8388608.0) * gain);
+        tSvfGain low, band, high;
+
+        svf_response(f, res, hz, &low, &band, &high);
+        sum = svf_add(sum, svf_scale((k == 0u) ? low : band, g));
+    }
+
+    return svf_abs(sum);
+}
+
 // §10.2 - LP, BP and HP into the node's three legs.
 static void fltmulti_step(uint32_t voice, uint32_t node, const tEngineNode * spec, double input, double pitchVar,
                           double pitchDirect, double voicePitch, double cutoffParam, double resonance, double legs[3]) {

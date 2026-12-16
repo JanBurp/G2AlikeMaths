@@ -46,8 +46,10 @@ bool sound_engine_active(void);
 
 // Whether the engine models this module (the canvas greys out the rest while it runs).
 bool sound_engine_models_module(tModule * module);
-double sound_engine_chorus_rate_hz(double detune);   // StChorus Detune, before the trim
-double sound_engine_flanger_depth_ms(double range);  // Flanger Range: the sweep's deepest delay
+double sound_engine_chorus_rate_hz(double detune);                                    // StChorus Detune, before the trim
+double sound_engine_flanger_depth_ms(double range);                                   // Flanger Range: the sweep's deepest delay
+double sound_engine_fltmulti_magnitude(const tParam * p, uint32_t output, double hz); // graphs: 0 LP, 1 BP, 2 HP
+double sound_engine_fltvoice_magnitude(const tParam * p, double hz);                  // graphs: no mod inputs
 
 // One line saying what the engine is doing, or why it is silent — "Playing OscB", "Select an OscB
 // to play", and so on. The Experimental menu shows this under the toggle, because an engine that is
