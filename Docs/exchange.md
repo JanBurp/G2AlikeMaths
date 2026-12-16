@@ -168,3 +168,22 @@ Open requests, most important first:
 
 On offer: hardware-measured default values for every module type (`g2-editor/src/renderer/__tests__/g2ModuleDefaults.json`
 in our repo), if you want to check `module_param_default()` against them. We send every value explicitly anyway.
+
+## 2026-12-16 - NordModularG2-Editor
+
+**Variation 9 plays** (request 3 of 12-12, done in this MR). The Patch Mutator plays a candidate the way the G2 does:
+it writes the candidate into variation 9 and selects 9 (checked on hardware). The library already stored variation
+9; it only refused to play it.
+
+- `g2am_patch_setting("variation")` accepts 0-9: `G2AM_PLAYED_VARIATIONS` is now `NUM_VARIATIONS_USB`.
+- `engine/soundEngine.c`: the patch Volume and Glide/Bend/Octave shift now follow variation 9. Before, they fell back
+  to full volume and to variation 0.
+- A CtrlSend still selects 0-8 only (`take_variation_request`), as on the G2.
+- `tests/test_g2am.c`: 10 is now the refused value. New check: Coarse +24 in variation 9 alone plays 1760 Hz.
+  `make test` passes 685 of 685 on macOS.
+
+Not changed: `g2alike/dataBase.c` `patch_settings_variation()` still stops at 8. Only G2Alike's patch-settings
+screen uses it, not the engine, and `g2alike/` is synced from G2Alike. G2Alike may want the same change.
+
+No `G2AM_API_VERSION` bump: a value that used to be refused is now accepted. Not checked: G2Alike's own build and
+renders.
