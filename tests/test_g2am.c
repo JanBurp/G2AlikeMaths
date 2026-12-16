@@ -215,7 +215,7 @@ static void test_refusals(void) {
     REFUSED(e, g2am_morph_range(e, 0, "voice", 2, 0, 0, 8, 12));    // group
     REFUSED(e, g2am_morph_range(e, 0, "voice", 2, 0, 0, 0, 256));   // range
     REFUSED(e, g2am_module_uprate(e, 0, "voice", 2, 2));
-    REFUSED(e, g2am_patch_setting(e, 0, "variation", 9));           // a patch plays 0-8
+    REFUSED(e, g2am_patch_setting(e, 0, "variation", 10));          // a patch plays 0-9
     REFUSED(e, g2am_patch_setting(e, 0, "voices", 0));
     REFUSED(e, g2am_patch_setting(e, 0, "colour", 1));
     REFUSED(e, g2am_performance_setting(e, "range_low_e", 1));
@@ -329,6 +329,15 @@ static void test_variations(void) {
 
     CHECK(fabs(cents(hz, 880.0)) < 5.0, "variation 1: %.2f Hz, want 880", hz);
     CHECK(g2am_variation_changed(e, 0) == -1, "a variation the caller chose was reported as the patch's own");
+
+    // The Mutator's variation 9 plays too: Coarse +24 there only
+    OK(e, g2am_param_set(e, 0, "voice", 2, 0, 9, 88));
+    OK(e, g2am_patch_setting(e, 0, "variation", 9));
+    OK(e, g2am_commit(e));
+    hz = play_pitch(e, 69, NULL);
+    CHECK(fabs(cents(hz, 1760.0)) < 5.0, "variation 9: %.2f Hz, want 1760", hz);
+    OK(e, g2am_patch_setting(e, 0, "variation", 1));
+    OK(e, g2am_commit(e));
 
     // Patch volume (settings module 2, parameter 0) at 0 in variation 1: silent there
     OK(e, g2am_param_set(e, 0, "settings", 2, 0, 1, 0));

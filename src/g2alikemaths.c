@@ -53,7 +53,7 @@
 #define G2AM_SETTINGS_FIRST    ((int)patchModuleMorph)
 #define G2AM_SETTINGS_LAST     ((int)patchModuleSustain)
 #define G2AM_VOICES_MAX        (32)
-#define G2AM_PLAYED_VARIATIONS (NUM_VARIATIONS)   // 0-8
+#define G2AM_PLAYED_VARIATIONS (NUM_VARIATIONS_USB)   // 0-9: 9 the Mutator's audition
 #define G2AM_MODE_VALUE_MAX    (63)               // six bits on the wire
 #define G2AM_CHANNEL_OFF       (16)
 

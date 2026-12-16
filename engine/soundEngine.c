@@ -7909,7 +7909,7 @@ static void build_snapshot(tSoundEngineParams * out) {
 
         snapshot.slotGain = 1.0;
 
-        if ((volume != NULL) && (active < NUM_VARIATIONS)) {
+        if ((volume != NULL) && (active < NUM_VARIATIONS_USB)) {
             snapshot.slotGain = (volume->param[active][VOLUME_MUTE].value != 0)
                                 ? mix_level_gain((double)volume->param[active][VOLUME_LEVEL].value) : 0.0;
         }
@@ -7922,7 +7922,7 @@ static void build_snapshot(tSoundEngineParams * out) {
         tModule * bend  = get_module_slot(engine_slot(), (uint32_t)locationMorph, patchModuleBend);
         uint32_t  var   = gPatchDescr[engine_slot()].activeVariation;   // §63a - settings are per variation
 
-        var = (var < NUM_VARIATIONS) ? var : 0u;
+        var = (var < NUM_VARIATIONS_USB) ? var : 0u;
 
         // §63a - the patch's Octave Shift transposes the keyboard, stored 0..4 with 2 as none
         {

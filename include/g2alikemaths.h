@@ -30,7 +30,7 @@
 // keep in step.
 //
 // Variations: 0-9, as on the wire. 0-7 are the eight the panel shows, 8 the ninth the G2 keeps, 9 the
-// Mutator's hidden one. A patch plays one of 0-8.
+// Mutator's hidden one. A patch plays one of 0-9 (9 to audition a Mutator patch, as the G2 does).
 //
 // Results: 0 is success, a negative number a failure; g2am_last_error() says what went wrong, in words.
 //
@@ -93,7 +93,7 @@ int g2am_morph_range(g2am_engine * e, int slot, const char * area, int module, i
 int g2am_mode_set(g2am_engine * e, int slot, const char * area, int module, int mode, int value);   // not per variation
 
 // The patch's own settings that are not per variation: "voices" (1-32), "mono_poly" (0 poly, 1 mono,
-// 2 legato), "variation" (the one that plays, 0-8).
+// 2 legato), "variation" (the one that plays, 0-9).
 int g2am_patch_setting(g2am_engine * e, int slot, const char * name, int value);
 int g2am_commit(g2am_engine * e);
 

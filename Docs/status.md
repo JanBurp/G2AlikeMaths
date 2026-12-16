@@ -33,6 +33,8 @@ copied by `./sync-from-g2alike` (`engine/VERSION`). Since 2026-12-08 the engine 
 Known limits:
 
 - MIDI program change and CC 70 (variation select) are not acted on yet.
+- A patch plays variations 0-9 (since 2026-12-16): 9 is the Patch Mutator's audition, selected only by the caller
+  (`g2am_patch_setting("variation", 9)`); a CtrlSend still selects 0-8.
 - Morph groups follow their modes (settings parameters 8-15): Knob uses the knob, otherwise the controller. G.Wh1 and
   G.Wh2 (CC 96/97) take effect at the next rebuild rather than at once.
 - `g2am_prepare()` must not run while the caller renders.
