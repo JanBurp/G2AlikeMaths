@@ -49,6 +49,7 @@ int osc_pitch_type_param_index(tModule * module) {
         }
         case moduleTypeOscMaster:
         case moduleTypeOscC:
+        case moduleTypeOscD:
         case moduleTypeOscPM:
         {
             return 3;
@@ -1532,4 +1533,73 @@ double drum_master_hz(double paramValue) {
 // §39 - DrumSynth's Slave, as a multiple of the Master. 127 gives 6.26, the manual's top.
 double drum_slave_ratio(double paramValue) {
     return pow(2.0, paramValue / 48.0);
+}
+
+// notes §46 - readouts only, not called by the engine.
+double osc_note_hz(double tune) {
+    return 440.0 * exp2((tune - 69.0) / 12.0);
+}
+
+double osc_factor_ratio(double tune) {
+    return exp2((tune - 64.0) / 12.0);
+}
+
+double osc_partial_sub_hz(double tune) {
+    return osc_note_hz((4.0 * tune) - 4.0) * (55.0 / 256.0);
+}
+
+#define DLY_STEREO_TOP_STEP_SAMPLES    (1021.0)   // the 1.35 s range's step; 1.35 s rounds to 1020
+#define DLY_EIGHT_TAPS                 (8.0)
+
+double delay_dial_seconds(tModuleType moduleType, uint32_t rangeValue, double paramValue) {
+    double step    = delay_step_samples(delay_range_max_seconds(moduleType, rangeValue));
+
+    if ((moduleType == moduleTypeDlyStereo) && (rangeValue == 2u)) {
+        step = DLY_STEREO_TOP_STEP_SAMPLES;
+    }
+    double seconds = ((paramValue * step) + 1.0) / G2_ENGINE_SAMPLE_RATE;
+
+    return (moduleType == moduleTypeDlyEight) ? (seconds / DLY_EIGHT_TAPS) : seconds;
+}
+
+double reverb_time_seconds(double paramValue, uint32_t roomType) {
+    return (3.0 * (double)(roomType + 1u) * paramValue) / 127.0;
+}
+
+double logic_time_seconds(double paramValue, uint32_t rangeValue) {
+    static const double fullScale[] = {0.01, 0.1, 1.0};   // Sub, Lo, Hi
+    double              base        = 0.933269244944 - (0.000643966018031 * paramValue);
+
+    return (pow(base, -100.0) / G2_ENGINE_SAMPLE_RATE) * fullScale[(rangeValue < 3u) ? rangeValue : 1u];
+}
+
+#define LFO_LO_DISPLAY_BASE_HZ    (0.0159)
+
+double lfo_rate_display_hz(uint32_t rangeMode, double paramValue) {
+    if (rangeMode == 1u) {
+        return LFO_LO_DISPLAY_BASE_HZ * exp2(paramValue / 12.0);
+    }
+    return lfo_rate_hz(rangeMode, paramValue);
+}
+
+double phaser_freq_hz(double paramValue) {
+    return 100.0 * pow(160.0, paramValue / 127.0);
+}
+
+double drum_noise_filter_hz(double paramValue) {
+    return flt_cutoff_hz(paramValue - 5.0);
+}
+
+double drum_master_display_hz(double paramValue) {
+    return 440.0 * exp2(((paramValue / 2.0) - 53.5) / 12.0);
+}
+
+#define GLIDE_CONTROL_RATE    (24000.0)
+#define GLIDE_UNITY_WORD      (8388608.0)   // 2^23
+
+// The per-sample step is the envelope time's, truncated; an octave is 15/32 of a unity ramp.
+double glide_lin_seconds_per_octave(double paramValue) {
+    double step = floor(GLIDE_UNITY_WORD / (adr_time_seconds(paramValue) * GLIDE_CONTROL_RATE));
+
+    return (GLIDE_UNITY_WORD * (15.0 / 32.0)) / (fmax(step, 1.0) * GLIDE_CONTROL_RATE);
 }

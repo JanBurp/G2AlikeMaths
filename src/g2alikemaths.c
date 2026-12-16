@@ -36,6 +36,7 @@
 #include "moduleResourcesAccess.h"
 #include "noteStack.h"
 #include "soundEngine.h"
+#include "paramCurves.h"
 #include "../additions/soundEngineAdditions.h"
 #include "moduleNames.h"
 
@@ -878,6 +879,44 @@ const char * g2am_module_name(const g2am_engine * e, int i) {
 
 const char * g2am_module_status(const char * type) {
     return g2am_type_status(g2am_type_from_name(type));
+}
+
+static int hz_text(double hz, char * out, size_t len) {
+    snprintf(out, len, (hz < 1.0) ? "%.3f Hz" : ((hz < 100.0) ? "%.2f Hz" : "%.0f Hz"), hz);
+    return 1;
+}
+
+int g2am_param_text(const char * type, int param, int value, char * out, size_t len) {
+    int    t = g2am_type_from_name(type);
+    double v = (value < 0) ? 0.0 : ((value > 127) ? 127.0 : (double)value);
+
+    if ((out == NULL) || (len == 0)) {
+        return 0;
+    }
+
+    switch (t) {
+        case moduleTypePhaser:
+            return (param == 1) && hz_text(phaser_rate_hz(v), out, len);
+
+        case moduleTypeFlanger:
+
+            if (param == 1) {
+                snprintf(out, len, "%.2f ms", sound_engine_flanger_depth_ms(v));
+                return 1;
+            }
+            return (param == 0) && hz_text(flanger_rate_hz(v), out, len);
+
+        case moduleTypeStChorus:
+
+            if (param == 1) {   // reference §19.3: the taps' share, 127 the whole
+                snprintf(out, len, "%.0f %%", (value >= 127) ? 100.0 : (100.0 * v / 128.0));
+                return 1;
+            }
+            return (param == 0) && hz_text(sound_engine_chorus_rate_hz(v), out, len);
+
+        default:
+            return 0;
+    }
 }
 
 // ---- Playing ---------------------------------------------------------------------------------------------------

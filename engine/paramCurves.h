@@ -281,6 +281,7 @@ double flt_phase_magnitude(const tPhaserSettings * settings, double hz);
 
 // Operator (a DX7 operator): its frequency by the DX7's laws - paramCurves.c's notes §41.
 #define OPERATOR_RATIO_FIXED_PARAM    (2)
+#define OPERATOR_COARSE_PARAM         (3)
 #define OPERATOR_FINE_PARAM           (4)
 #define OPERATOR_COARSE_MAX           (31u)
 #define OPERATOR_FINE_MAX             (99u)
@@ -315,6 +316,20 @@ typedef struct {
 } tDxAlgorithm;
 
 const tDxAlgorithm * dx_algorithm(uint32_t index);   // 0..31 is algorithm 1..32; out of range reads as 1
+
+// notes §46 - readouts only. The dial text uses these; the engine keeps the laws above, which these
+// do not replace.
+double osc_note_hz(double tune);                                                           // the Semi scale's note: 8.1758 Hz at 0, A440 at 69
+double osc_factor_ratio(double tune);                                                      // Factor: 2^((tune - 64)/12), x1 at 64
+double osc_partial_sub_hz(double tune);                                                    // Partial 1..32: 55/256 of the note 4(tune - 1) up
+double delay_dial_seconds(tModuleType moduleType, uint32_t rangeValue, double paramValue); // linear in the dial
+double reverb_time_seconds(double paramValue, uint32_t roomType);                          // 3/6/9/12 s full scale, Small..Hall
+double logic_time_seconds(double paramValue, uint32_t rangeValue);                         // Pulse/Delay: 1 s/10 s/100 s full scale
+double lfo_rate_display_hz(uint32_t rangeMode, double paramValue);                         // lfo_rate_hz(), Rate Lo from 0.0159 Hz
+double phaser_freq_hz(double paramValue);                                                  // FltPhase Freq: 100 Hz .. 16 kHz
+double drum_noise_filter_hz(double paramValue);                                            // DrumSynth NoiseFlt: the cutoff scale 5 steps down
+double drum_master_display_hz(double paramValue);                                          // DrumSynth Master: 2^(1/24) a step from 20.02 Hz
+double glide_lin_seconds_per_octave(double paramValue);                                    // Glide Lin: an octave at the envelope rate
 
 #ifdef __cplusplus
 }

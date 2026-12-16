@@ -5758,6 +5758,8 @@ static double eq_step(uint32_t voice, uint32_t node, const tEngineNode * spec, d
 // downstream stay as they are - a ratio is just an offset in semitones. The laws are the ones the
 // dial itself prints (renderParams.c), shared rather than restated so the two cannot drift.
 // Freq and Partial's sub-audio end name the pitch at E4: Kbt tracks from there, as for the other modes.
+#define OSC_PARTIAL_SUB_DIVISOR    (2048.0)   // §6.1a: the pitch table's increment shifted right by 11
+
 static double osc_base_pitch(int pitchType, double tune, bool * silent) {
     *silent = false;
 
@@ -5779,10 +5781,8 @@ static double osc_base_pitch(int pitchType, double tune, bool * silent) {
                 return OSCB_TUNE_UNITY;
             }
 
-            if (tune < 33.0) {
-                const double minHz = 0.005;
-                const double maxHz = 5.153;
-                double       hz    = exp(((tune - 1.0) / 31.0) * log(maxHz / minHz)) * minHz;
+            if (tune < 33.0) {   // §6.1a: the Freq scale's note 4(tune - 1), divided by 2^11
+                double hz = 440.0 * exp2(((4.0 * (tune - 1.0)) - MIDI_NOTE_A440) / 12.0) / OSC_PARTIAL_SUB_DIVISOR;
 
                 return MIDI_NOTE_A440 + (12.0 * log2(hz / 440.0));
             }
@@ -9358,6 +9358,18 @@ static double met_noise_step(uint32_t voice, const tEngineNode * spec, double fr
 #define CHORUS_TAP2_MIN          (65.0)
 #define CHORUS_TAP2_SPAN         (378.0)         // three quarters of tap 1's, the other way
 #define CHORUS_FRACTION_STEPS    (32.0)          // a tap position resolves to 1/32 sample
+
+// §19.2 - the LFO's rate before its per-instance trim
+double sound_engine_chorus_rate_hz(double detune) {
+    return detune * CHORUS_DETUNE_STEP * CHORUS_TICK_HZ / (2.0 * CHORUS_PHASE_HALF);
+}
+
+// §70.2 - how far back the sweep reaches at its deepest, in ms
+double sound_engine_flanger_depth_ms(double range) {
+    double word = floor(range * FLANGER_RANGE_STEP) + FLANGER_MIN_WORD;
+
+    return 1000.0 * ((word / 16384.0) + 1.0) / CHORUS_TAP_RATE_HZ;   // the 1/32-sample fraction included
+}
 
 // §40.2 - the Decay dial's per-sample multiplier, the table (Q23). It follows
 // no single law (notes §195), so it is carried as the instrument stores it.

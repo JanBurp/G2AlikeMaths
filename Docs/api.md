@@ -195,6 +195,20 @@ for (int i = 0; i < g2am_module_count(e); i++) {
 }
 ```
 
+A dial's value in its unit, where the engine knows the law, for a host's parameter text or a panel:
+
+```c
+char text[32];
+
+if (g2am_param_text("Flanger", 1, 127, text, sizeof(text))) {   // module type, parameter, value 0-127
+    puts(text);                                                   // "5.33 ms": Range as the sweep's deepest delay
+}
+```
+
+It answers 0, and leaves `text` alone, for a dial it has no unit for; so far the Phaser's and Flanger's Rate, the
+Flanger's Range and the StChorus's Detune and Amount (added 2026-12-16 for ModAlike). StChorus Detune is the LFO rate
+before the per-instance trim (reference §19.2), so two instances may run up to a quarter apart.
+
 `g2am_module_add()` refuses a type the engine does not accept: an unknown name, or one of G2Alike's additions with
 `extensions` off. A module that is accepted but `"silent"` or `"missing"` passes no sound, so an editor may want to
 grey those out.

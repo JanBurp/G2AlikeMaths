@@ -109,6 +109,8 @@ int          g2am_module_count(const g2am_engine * e);      // every type this e
 const char * g2am_module_name(const g2am_engine * e, int i);
 // "confirmed" (compared with a G2), "modelled", "approximate", "partial", "silent", "missing", or NULL if unknown
 const char * g2am_module_status(const char * type);
+// A dial's value in its unit where the engine knows the law (e.g. "1.23 Hz"), else 0 and out untouched. value 0-127.
+int g2am_param_text(const char * type, int param, int value, char * out, size_t len);
 
 // ---- Playing (AUDIO or CONTROL) -------------------------------------------------------------------------------
 //

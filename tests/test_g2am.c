@@ -661,6 +661,19 @@ static void test_module_list(void) {
 
     CHECK(strcmp(g2am_module_status("OscB"), "confirmed") == 0, "OscB is %s", g2am_module_status("OscB"));
     CHECK(g2am_module_status("OscZ") == NULL, "an unknown type has a status");
+
+    {   // dial text in units, at the reference's own values (§19.2, §19.3, §70.2)
+        char t[32] = "";
+
+        CHECK(g2am_param_text("StChorus", 0, 127, t, sizeof(t)) && (strcmp(t, "1.45 Hz") == 0), "Chorus Detune 127 is %s", t);
+        CHECK(g2am_param_text("StChorus", 1, 127, t, sizeof(t)) && (strcmp(t, "100 %") == 0), "Chorus Amount 127 is %s", t);
+        CHECK(g2am_param_text("Flanger", 0, 127, t, sizeof(t)) && (strcmp(t, "2.91 Hz") == 0), "Flanger Rate 127 is %s", t);
+        CHECK(g2am_param_text("Flanger", 1, 0, t, sizeof(t)) && (strcmp(t, "0.78 ms") == 0), "Flanger Range 0 is %s", t);
+        CHECK(g2am_param_text("Flanger", 1, 127, t, sizeof(t)) && (strcmp(t, "5.33 ms") == 0), "Flanger Range 127 is %s", t);
+        CHECK(g2am_param_text("Phaser", 1, 0, t, sizeof(t)) && (strcmp(t, "0.046 Hz") == 0), "Phaser Rate 0 is %s", t);
+        CHECK(!g2am_param_text("Flanger", 2, 64, t, sizeof(t)), "Flanger Feedback has a unit");
+        CHECK(!g2am_param_text("OscZ", 0, 64, t, sizeof(t)), "an unknown type has a unit");
+    }
     g2am_destroy(e);
 }
 
